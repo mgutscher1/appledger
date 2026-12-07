@@ -1,0 +1,55 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "appledger",
+  "main": "./dist-worker/index.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-12-06",
+  "compatibility_flags": ["nodejs_compat"],
+  "routes": [
+    {
+      "pattern": "appledger.us",
+      "custom_domain": true
+    },
+    {
+      "pattern": "www.appledger.us",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": [
+      "/api/*",
+      "/sitemap.xml",
+      "/robots.txt",
+      "/",
+      "/opportunities",
+      "/apps/*",
+      "/teardowns/*",
+      "/teardowns",
+      "/compare",
+      "/charts",
+      "/board",
+      "/analytics"
+    ]
+  },
+  "kv_namespaces": [
+    {
+      "binding": "APPLEDGER_KV",
+      "id": "1934865e701b4d0d97b4fe20386fcbaf"
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "head_sampling_rate": 1
+    },
+    "traces": {
+      "enabled": true,
+      "head_sampling_rate": 0.1
+    }
+  }
+}

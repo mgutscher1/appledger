@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+@theme {
+  --color-obsidian: var(--bg-canvas);
+  --color-graphite: var(--bg-sheet);
+  --color-card-sub: var(--bg-well);
+  --color-card-hover: var(--bg-well-hover);
+  --color-hair: var(--border-rule);
+  --color-hair-strong: var(--border-rule-strong);
+  --color-snow: var(--ink-primary);
+  --color-bone: var(--ink-secondary);
+  --color-ash: var(--ink-muted);
+  --color-gain: var(--signal-gain);
+  --color-loss: var(--signal-loss);
+  --color-amber: var(--signal-ochre);
+  --color-vermilion: var(--signal-vermilion);
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-head: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Default: Warm Alabaster Financial Ledger (FT / Stripe Press aesthetic) */
+:root {
+  color-scheme: light;
+  --bg-canvas: #f6f4ef;
+  --bg-sheet: #ffffff;
+  --bg-well: #efece4;
+  --bg-well-hover: #e5e1d6;
+  --border-rule: #dcd7cc;
+  --border-rule-strong: #b8b1a2;
+  --ink-primary: #141413;
+  --ink-secondary: #3f3d38;
+  --ink-muted: #757066;
+  --signal-gain: #156d45;
+  --signal-loss: #c83e1d;
+  --signal-ochre: #9a5b13;
+  --signal-vermilion: #d94e28;
+  --chart-grid: rgba(20, 20, 19, 0.08);
+  --chart-band-fill: rgba(217, 78, 40, 0.08);
+  --chart-band-stroke: rgba(217, 78, 40, 0.28);
+}
+
+/* Optional 1-Click Night Ink Edition */
+html.night {
+  color-scheme: dark;
+  --bg-canvas: #131311;
+  --bg-sheet: #1b1b18;
+  --bg-well: #23231f;
+  --bg-well-hover: #2c2c27;
+  --border-rule: rgba(246, 244, 239, 0.1);
+  --border-rule-strong: rgba(246, 244, 239, 0.22);
+  --ink-primary: #f4f1ea;
+  --ink-secondary: #c7c2b6;
+  --ink-muted: #8a8579;
+  --signal-gain: #34d399;
+  --signal-loss: #f87171;
+  --signal-ochre: #f59e0b;
+  --signal-vermilion: #f0643b;
+  --chart-grid: rgba(244, 241, 234, 0.08);
+  --chart-band-fill: rgba(240, 100, 59, 0.11);
+  --chart-band-stroke: rgba(240, 100, 59, 0.32);
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Editorial Display Serif for Page & Section Mastheads */
+.font-editorial {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  letter-spacing: -0.012em;
+  line-height: 1.06;
+}
+
+.font-head {
+  font-family: var(--font-sans);
+  letter-spacing: -0.018em;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Architectural Ruled Ledger Geometry Override — crisp 4px–6px corners, never bubbly pills */
+.ledger-rule-double {
+  border-top: 2px solid var(--ink-primary);
+  border-bottom: 1px solid var(--border-rule);
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee-scroll 52s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee {
+    animation: none;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--signal-vermilion);
+  outline-offset: 2px;
+}
