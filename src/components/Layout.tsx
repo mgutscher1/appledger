@@ -84,18 +84,34 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   }, []);
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full justify-between bg-graphite border-r border-hair select-none overflow-hidden">
+    <div className="flex flex-col h-full justify-between bg-graphite/95 backdrop-blur-xl border-r border-hair select-none overflow-hidden">
       <div className="flex-1 min-h-0 flex flex-col">
-        {/* Editorial Brand Masthead */}
-        <div className="px-5 pt-4 pb-3 border-b border-hair shrink-0">
-          <Link to="/" className="flex items-center gap-3 group">
-            <img src="/logo.svg" alt="AppLedger monogram" className="w-8 h-8 rounded-[5px] shrink-0" />
+        {/* Luminous Brand Masthead */}
+        <div className="px-5 pt-4 pb-3.5 border-b border-hair shrink-0 relative overflow-hidden">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-10 -left-8 w-36 h-28 rounded-full bg-vermilion/20 blur-2xl"
+          />
+          <Link to="/" className="relative flex items-center gap-3 group">
+            <div className="relative shrink-0">
+              <div className="absolute -inset-1 rounded-[8px] bg-gradient-to-tr from-vermilion via-cyan-400 to-emerald-400 opacity-55 blur-xs group-hover:opacity-90 transition-opacity" />
+              <img
+                src="/logo.svg"
+                alt="AppLedger monogram"
+                className="relative w-8.5 h-8.5 rounded-[6px] ring-1 ring-white/20"
+              />
+            </div>
             <div>
-              <div className="font-editorial text-[26px] leading-none text-snow tracking-tight">
-                AppLedger
+              <div className="flex items-center gap-2">
+                <span className="font-editorial text-[27px] leading-none text-snow tracking-tight">
+                  AppLedger
+                </span>
+                <span className="px-1.5 py-0.5 rounded-[4px] bg-gain/15 border border-gain/35 font-mono-num text-[8.5px] font-bold uppercase tracking-wider text-gain">
+                  LIVE
+                </span>
               </div>
               <div className="font-mono-num text-[9.5px] uppercase tracking-[0.14em] text-ash mt-1">
-                appledger.us · App Economics
+                appledger.us · Store Radar
               </div>
             </div>
           </Link>
@@ -105,7 +121,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         <nav aria-label="Workspace navigation" className="flex-1 min-h-0 px-3 py-3 space-y-3.5 overflow-y-auto no-scrollbar">
           {NAV_GROUPS.map((group) => (
             <div key={group.heading}>
-              <div className="px-2.5 mb-1 text-[9.5px] font-semibold uppercase tracking-[0.12em] text-ash">
+              <div className="px-2.5 mb-1 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-ash/90">
                 {group.heading}
               </div>
               <div className="space-y-0.5">
@@ -117,10 +133,10 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                       to={item.to}
                       end={item.end}
                       className={({ isActive }) =>
-                        `flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[5px] text-[12.5px] font-medium transition-colors ${
+                        `relative flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-[6px] text-[12.5px] font-medium transition-all ${
                           isActive
-                            ? 'bg-snow text-obsidian font-semibold'
-                            : 'text-bone hover:text-snow hover:bg-card-sub'
+                            ? 'bg-gradient-to-r from-vermilion/20 via-vermilion/8 to-transparent text-snow font-semibold border border-vermilion/35 shadow-[0_0_20px_-6px_rgba(255,90,38,0.45)]'
+                            : 'text-bone hover:text-snow hover:bg-card-sub/80 border border-transparent'
                         }`
                       }
                     >
@@ -129,16 +145,21 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                           <span className="inline-flex items-center gap-2.5 truncate">
                             <Icon
                               className={`w-4 h-4 shrink-0 ${
-                                isActive ? 'text-vermilion' : 'text-ash'
+                                isActive ? 'text-vermilion drop-shadow-[0_0_6px_rgba(255,90,38,0.7)]' : 'text-ash'
                               }`}
                             />
                             <span className="truncate">{item.label}</span>
                           </span>
+                          {item.to === '/opportunities' && (
+                            <span className="font-mono-num text-[9px] font-bold uppercase px-1.5 py-0.2 rounded-[3px] bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">
+                              AI
+                            </span>
+                          )}
                           {item.to === '/dashboard' && followedIds.length > 0 && (
                             <span
                               className={`font-mono-num text-[10.5px] px-1.5 py-0.2 rounded-[3px] ${
                                 isActive
-                                  ? 'bg-obsidian/20 text-obsidian'
+                                  ? 'bg-vermilion text-white'
                                   : 'bg-card-sub text-snow border border-hair'
                               }`}
                             >
@@ -248,7 +269,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               )}
               <Link
                 to="/upgrade"
-                className="text-center py-1 rounded-[4px] bg-vermilion text-white text-[11.5px] font-semibold hover:opacity-95"
+                className="btn-flashy text-center py-1 rounded-[4px] text-[11.5px] font-semibold"
               >
                 $1 Trial →
               </Link>
@@ -260,9 +281,9 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
   );
 
   return (
-    <div className="min-h-screen flex bg-obsidian text-snow">
+    <div className="min-h-screen flex flashy-stage-bg text-snow">
       {/* Desktop Persistent Left Rail */}
-      <aside className="hidden lg:block w-[238px] shrink-0 sticky top-0 h-screen">
+      <aside className="hidden lg:block w-[242px] shrink-0 sticky top-0 h-screen z-20">
         <SidebarContent />
       </aside>
 
@@ -295,18 +316,28 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         {ticker.length > 0 && (
           <div
             aria-label="Live store wire"
-            className="border-b border-hair bg-card-sub/80 px-4 py-1.5 overflow-hidden text-[11.5px]"
+            className="border-b border-hair bg-graphite/80 backdrop-blur-md px-4 py-1.5 overflow-hidden text-[11.5px] ticker-fade-mask"
           >
             <div className="animate-marquee flex items-center gap-8">
               {[...ticker, ...ticker].map((item, idx) => {
+                const chipCls =
+                  item.kind === 'AD SURGE'
+                    ? 'bg-vermilion/15 border-vermilion/40 text-vermilion'
+                    : item.kind === 'TECHCRUNCH' || item.kind === 'HACKER NEWS'
+                    ? 'bg-cyan-400/15 border-cyan-400/35 text-cyan-300'
+                    : 'bg-gain/15 border-gain/35 text-gain';
                 const body = (
                   <span className="inline-flex items-center gap-2 shrink-0">
-                    <span className="font-mono-num text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.2 rounded-[3px] bg-graphite border border-hair text-ash">
-                      {item.kind === 'MOVING' ? 'WIRE' : item.kind}
+                    <span
+                      className={`font-mono-num text-[9.5px] font-bold uppercase tracking-wider px-1.5 py-0.2 rounded-[3px] border ${chipCls}`}
+                    >
+                      {item.kind === 'MOVING' ? '● WIRE' : item.kind}
                     </span>
                     <span className="text-snow font-medium">{item.label}</span>
                     {item.delta && (
-                      <span className="font-mono-num font-semibold text-gain">{item.delta}</span>
+                      <span className="font-mono-num font-semibold text-gain drop-shadow-[0_0_8px_rgba(16,245,160,0.4)]">
+                        {item.delta}
+                      </span>
                     )}
                   </span>
                 );
@@ -329,7 +360,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
         )}
 
         {/* Top Architectural Command Bar */}
-        <header className="sticky top-0 z-30 bg-obsidian/92 backdrop-blur-md border-b border-hair px-4 sm:px-8 py-2.5">
+        <header className="sticky top-0 z-30 bg-obsidian/75 backdrop-blur-xl border-b border-hair px-4 sm:px-8 py-2.5">
           <div className="max-w-[1280px] mx-auto flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <button
@@ -343,9 +374,12 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <Link to="/" className="lg:hidden font-editorial text-2xl text-snow">
                 AppLedger
               </Link>
-              <div className="hidden sm:flex items-center gap-2 font-mono-num text-[11px] uppercase tracking-[0.08em] text-ash">
-                <span className="inline-block w-2 h-2 rounded-full bg-vermilion" />
-                <span>US &amp; Global Store Telemetry · Dec 2026</span>
+              <div className="hidden sm:flex items-center gap-2.5 font-mono-num text-[11px] uppercase tracking-[0.09em] text-bone">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-gain opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-gain" />
+                </span>
+                <span>iOS App Store + Google Play Live Telemetry</span>
               </div>
             </div>
 
@@ -354,23 +388,23 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
-                className="w-full max-w-[340px] flex items-center justify-between gap-3 px-3 py-1.5 rounded-[5px] bg-graphite border border-hair hover:border-hair-strong text-[12.5px] text-ash transition-colors cursor-pointer"
+                className="w-full max-w-[340px] flex items-center justify-between gap-3 px-3 py-1.5 rounded-[6px] bg-graphite/90 border border-hair hover:border-vermilion/60 hover:shadow-[0_0_20px_-6px_rgba(255,90,38,0.4)] text-[12.5px] text-bone transition-all cursor-pointer"
               >
                 <span className="inline-flex items-center gap-2 truncate">
                   <Search className="w-3.5 h-3.5 text-vermilion shrink-0" />
                   <span className="truncate">Inspect any app, publisher, or wedge...</span>
                 </span>
-                <kbd className="font-mono-num text-[10.5px] px-1.5 py-0.5 rounded-[3px] bg-card-sub border border-hair text-bone shrink-0">
+                <kbd className="font-mono-num text-[10.5px] px-1.5 py-0.5 rounded-[3px] bg-card-sub border border-hair text-snow shrink-0">
                   ⌘K
                 </kbd>
               </button>
 
               <Link
-                to="/compare"
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[5px] bg-graphite border border-hair text-[12px] font-semibold text-snow hover:border-hair-strong transition-colors shrink-0"
+                to="/upgrade"
+                className="hidden md:inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] btn-flashy text-[12px] font-semibold shrink-0"
               >
-                <Sparkles className="w-3.5 h-3.5 text-vermilion" />
-                <span>Compare</span>
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>$1 Pro Trial</span>
               </Link>
             </div>
           </div>

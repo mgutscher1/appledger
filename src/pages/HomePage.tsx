@@ -147,17 +147,23 @@ export const HomePage: React.FC = () => {
         {/* Left 7 Columns: Editorial Masthead + Inline X-Ray Search + Breakout Ledger */}
         <div className="lg:col-span-7 space-y-8">
           <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-3 font-mono-num text-[11px] uppercase tracking-[0.12em] text-ash">
-              <span className="px-2 py-0.5 rounded-[3px] bg-vermilion text-white font-semibold">
-                Desk Briefing
+            <div className="flex flex-wrap items-center gap-2.5 font-mono-num text-[10.5px] uppercase tracking-[0.12em] text-bone">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-vermilion/20 border border-vermilion/45 text-snow font-semibold shadow-[0_0_18px_-4px_rgba(255,90,38,0.55)]">
+                <span className="w-1.5 h-1.5 rounded-full bg-vermilion animate-pulse" />
+                <span>Live Store Intelligence</span>
               </span>
-              <span>{apps.length}+ Modeled Apps</span>
-              <span>·</span>
-              <span>{categories.length} Store Sectors</span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[5px] bg-cyan-400/12 border border-cyan-400/35 text-cyan-300 font-semibold">
+                ✦ 9 Live API Engines
+              </span>
+              <span className="text-ash">
+                {apps.length}+ Modeled Apps · {categories.length} Sectors
+              </span>
             </div>
 
-            <h1 className="font-editorial text-[38px] sm:text-[50px] text-snow">
-              Where subscription spend compounds, which niches stay open, and the ads funding it.
+            <h1 className="font-editorial text-[40px] sm:text-[54px] text-snow drop-shadow-[0_2px_22px_rgba(255,90,38,0.14)]">
+              Where subscription spend{' '}
+              <span className="flashy-gradient-text italic pr-1">compounds,</span> which niches stay
+              open, and the ads funding it.
             </h1>
 
             <p className="text-[15px] text-bone leading-relaxed max-w-2xl">
@@ -167,23 +173,23 @@ export const HomePage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 to="/opportunities?q=AI+Travel+Planner"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[5px] bg-emerald-500/15 border border-emerald-500/35 text-[12.5px] font-semibold text-gain hover:bg-emerald-500/25 transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] bg-gradient-to-r from-emerald-500/20 via-cyan-500/15 to-emerald-500/20 border border-gain/45 text-[12.5px] font-semibold text-gain shadow-[0_0_22px_-6px_rgba(16,245,160,0.45)] hover:brightness-110 transition-all"
               >
                 <span>✦ AI Opportunity Finder &amp; ASO Scorer</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </Link>
               <Link
                 to="/teardowns/scroll-the-bible-reviews"
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[5px] bg-card-sub border border-hair text-[12.5px] font-medium text-snow hover:border-hair-strong transition-colors"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-[6px] bg-card-sub/90 border border-hair text-[12.5px] font-medium text-snow hover:border-vermilion/50 transition-colors"
               >
                 <span>Bible App Review Teardown (id6756558351) →</span>
               </Link>
             </div>
 
-            {/* Architectural Squared Store X-Ray Search Bar (iOS + Android Live) */}
+            {/* Rotating Conic Border-Beam Store X-Ray Search Bar (iOS + Android Live) */}
             <div ref={searchBoxRef} className="relative pt-1 max-w-xl">
               <div className="flex items-center justify-between gap-2 mb-2">
-                <div className="inline-flex p-0.5 rounded-[5px] bg-card-sub border border-hair text-[11.5px] font-semibold">
+                <div className="inline-flex p-0.5 rounded-[6px] bg-card-sub/90 border border-hair text-[11.5px] font-semibold">
                   {(
                     [
                       ['all', 'All Markets (iOS + Android)'],
@@ -195,9 +201,9 @@ export const HomePage: React.FC = () => {
                       key={mKey}
                       type="button"
                       onClick={() => setSearchMarket(mKey)}
-                      className={`px-2.5 py-1 rounded-[4px] transition-colors cursor-pointer ${
+                      className={`px-2.5 py-1 rounded-[4.5px] transition-all cursor-pointer ${
                         searchMarket === mKey
-                          ? 'bg-snow text-obsidian'
+                          ? 'bg-snow text-obsidian shadow-xs'
                           : 'text-bone hover:text-snow'
                       }`}
                     >
@@ -205,41 +211,44 @@ export const HomePage: React.FC = () => {
                     </button>
                   ))}
                 </div>
-                <span className="hidden sm:inline font-mono-num text-[10.5px] text-gain">
-                  ● Live Store Scraper
+                <span className="hidden sm:inline-flex items-center gap-1.5 font-mono-num text-[10.5px] text-gain">
+                  <span className="w-1.5 h-1.5 rounded-full bg-gain animate-ping" />
+                  <span>Live Dual Scraper</span>
                 </span>
               </div>
 
-              <form
-                onSubmit={handleSearchSubmit}
-                className="flex items-center bg-graphite rounded-[5px] border-2 border-snow focus-within:border-vermilion transition-colors pl-3.5 pr-1.5 py-1.5 shadow-sm"
-              >
-                <Search className="w-4 h-4 text-ash shrink-0 mr-2.5" />
-                <input
-                  type="text"
-                  value={query}
-                  onFocus={() => {
-                    if (query.trim()) setDropdownOpen(true);
-                  }}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search any live iOS or Android app (Chime, Camino, Duolingo)..."
-                  aria-label="Search an app"
-                  className="flex-1 min-w-0 bg-transparent pr-3 text-[14px] text-snow placeholder:text-ash focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  className="shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] bg-snow text-obsidian text-[12.5px] font-semibold hover:opacity-90 transition-opacity cursor-pointer"
+              <div className="flashy-beam-wrap">
+                <form
+                  onSubmit={handleSearchSubmit}
+                  className="flashy-beam-inner flex items-center pl-3.5 pr-1.5 py-1.5"
                 >
-                  {searching ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <>
-                      <span>Inspect</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </>
-                  )}
-                </button>
-              </form>
+                  <Search className="w-4 h-4 text-vermilion shrink-0 mr-2.5" />
+                  <input
+                    type="text"
+                    value={query}
+                    onFocus={() => {
+                      if (query.trim()) setDropdownOpen(true);
+                    }}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="Search any live iOS or Android app (Chime, Camino, Duolingo)..."
+                    aria-label="Search an app"
+                    className="flex-1 min-w-0 bg-transparent pr-3 text-[14px] text-snow placeholder:text-ash focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    className="btn-flashy shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] text-[12.5px] font-semibold cursor-pointer"
+                  >
+                    {searching ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <>
+                        <span>Inspect</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </>
+                    )}
+                  </button>
+                </form>
+              </div>
 
               {/* Quick Ticker Shortcuts */}
               <div className="flex flex-wrap items-center gap-1.5 mt-2.5 text-[11.5px]">
@@ -323,6 +332,42 @@ export const HomePage: React.FC = () => {
                 </div>
               )}
             </div>
+
+            {/* 4 Neon Live Platform Pulse Tiles */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 max-w-2xl">
+              <div className="flashy-card rounded-[7px] px-3 py-2.5">
+                <div className="font-mono-num text-[9.5px] uppercase tracking-wider text-ash">
+                  Modeled Volume
+                </div>
+                <div className="font-mono-num text-[15px] font-bold text-gain mt-0.5">
+                  Est. $142M+/mo
+                </div>
+              </div>
+              <div className="flashy-card rounded-[7px] px-3 py-2.5">
+                <div className="font-mono-num text-[9.5px] uppercase tracking-wider text-ash">
+                  Dual Storefronts
+                </div>
+                <div className="font-mono-num text-[15px] font-bold text-cyan-300 mt-0.5">
+                  iOS + Google Play
+                </div>
+              </div>
+              <div className="flashy-card rounded-[7px] px-3 py-2.5">
+                <div className="font-mono-num text-[9.5px] uppercase tracking-wider text-ash">
+                  On-Device Neural
+                </div>
+                <div className="font-mono-num text-[15px] font-bold text-purple-300 mt-0.5">
+                  WebGPU SST-2 AI
+                </div>
+              </div>
+              <div className="flashy-card rounded-[7px] px-3 py-2.5">
+                <div className="font-mono-num text-[9.5px] uppercase tracking-wider text-ash">
+                  Global Pricing
+                </div>
+                <div className="font-mono-num text-[15px] font-bold text-amber mt-0.5">
+                  ECB FX + PPP
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* § 01 · Mid-Cap Weekly Breakout Ledger */}
@@ -342,12 +387,12 @@ export const HomePage: React.FC = () => {
               </Link>
             </div>
 
-            <div className="rounded-[6px] bg-graphite border border-hair divide-y divide-hair">
+            <div className="flashy-card rounded-[8px] divide-y divide-hair overflow-hidden">
               {weeklyMovers.map((app, i) => (
                 <Link
                   key={app.id}
                   to={`/apps/${app.platform}/${app.id}`}
-                  className="grid grid-cols-12 items-center gap-3 px-4 py-3 hover:bg-card-sub/60 transition-colors"
+                  className="grid grid-cols-12 items-center gap-3 px-4 py-3 hover:bg-card-sub/75 transition-colors"
                 >
                   <div className="col-span-7 sm:col-span-6 flex items-center gap-3 min-w-0">
                     <span className="font-mono-num text-[11.5px] text-ash w-4 shrink-0">
@@ -379,10 +424,10 @@ export const HomePage: React.FC = () => {
                     <span className="font-mono-num text-[12px] font-semibold text-gain">
                       +{app.delta7dPct.toFixed(1)}% ({formatUsd(app.delta7dUsd)})
                     </span>
-                    <div className="w-20 h-1 bg-card-sub rounded-xs overflow-hidden">
+                    <div className="w-20 h-1.5 bg-card-sub rounded-full overflow-hidden">
                       <div
                         style={{ width: `${Math.min(100, (app.delta7dPct / maxMoverPct) * 100)}%` }}
-                        className="h-full bg-gain"
+                        className="h-full bg-gradient-to-r from-emerald-400 to-cyan-300"
                       />
                     </div>
                   </div>
@@ -393,7 +438,7 @@ export const HomePage: React.FC = () => {
         </div>
 
         {/* Right 5 Columns: Sector Accumulation Dispatch Card */}
-        <div className="lg:col-span-5 rounded-[6px] bg-graphite border border-hair p-5 space-y-5 shadow-xs">
+        <div className="lg:col-span-5 flashy-card rounded-[8px] p-5 space-y-5 overflow-hidden">
           <div className="border-b border-hair pb-3.5 flex items-start justify-between gap-2">
             <div>
               <div className="font-mono-num text-[10.5px] uppercase tracking-[0.12em] text-vermilion font-semibold">
@@ -524,7 +569,7 @@ export const HomePage: React.FC = () => {
         {/* Launch Teardown Callout Banner */}
         <div
           style={{ borderLeft: '4px solid var(--signal-vermilion)' }}
-          className="rounded-[6px] bg-graphite border border-hair-strong p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
+          className="flashy-banner rounded-[8px] p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-5"
         >
           <div className="space-y-2 max-w-3xl">
             <div className="flex flex-wrap items-center gap-2 font-mono-num text-[11px] uppercase tracking-[0.12em]">
@@ -549,7 +594,7 @@ export const HomePage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link
               to="/teardowns/scroll-the-bible-reviews"
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[5px] bg-snow text-obsidian text-[12.5px] font-semibold hover:opacity-90"
+              className="btn-flashy inline-flex items-center gap-1.5 px-4 py-2.5 rounded-[6px] text-[12.5px] font-semibold"
             >
               <span>Read Teardown</span>
               <ArrowRight className="w-3.5 h-3.5" />
@@ -587,7 +632,7 @@ export const HomePage: React.FC = () => {
                 <Link
                   key={rep.id}
                   to={`/apps/${rep.platform}/${rep.id}`}
-                  className="rounded-[6px] bg-graphite border border-hair p-4 flex flex-col justify-between gap-3.5 hover:border-hair-strong transition-colors group"
+                  className="flashy-card rounded-[8px] p-4 flex flex-col justify-between gap-3.5 group"
                 >
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
@@ -667,7 +712,7 @@ export const HomePage: React.FC = () => {
             return (
               <div
                 key={niche.slug}
-                className="rounded-[6px] bg-graphite border border-hair p-4 flex flex-col justify-between gap-4 hover:border-hair-strong transition-colors"
+                className="flashy-card rounded-[8px] p-4 flex flex-col justify-between gap-4"
               >
                 <div>
                   <div className="flex items-start justify-between gap-2 mb-2.5">

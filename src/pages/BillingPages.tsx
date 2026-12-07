@@ -129,8 +129,9 @@ export const PricingDeskPage: React.FC = () => {
           <div className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-vermilion">
             Subscriptions &amp; Desk Access
           </div>
-          <h1 className="font-editorial text-4xl sm:text-[46px] text-snow">
-            Institutional store intelligence at indie-accessible rates.
+          <h1 className="font-editorial text-4xl sm:text-[48px] text-snow">
+            Institutional store intelligence at{' '}
+            <span className="flashy-gradient-text italic pr-1">indie-accessible</span> rates.
           </h1>
           <p className="text-[14.5px] text-bone leading-relaxed">
             Start with a $1 7-day Desk Pro trial, or stay on the free Reader Edition for quick daily App Store X-Rays. Cancel or switch cadence in one click from your billing ledger.
@@ -172,7 +173,7 @@ export const PricingDeskPage: React.FC = () => {
       {/* 3 Architectural Plan Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
         {/* Tier 1: Reader Free */}
-        <div className="rounded-[6px] bg-graphite border border-hair p-6 flex flex-col justify-between gap-6">
+        <div className="flashy-card rounded-[8px] p-6 flex flex-col justify-between gap-6">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="font-editorial text-3xl text-snow">Reader Edition</h2>
@@ -224,11 +225,9 @@ export const PricingDeskPage: React.FC = () => {
           )}
         </div>
 
-        {/* Tier 2: Desk Pro (Highlighted) */}
-        <div
-          style={{ borderTop: '4px solid var(--signal-vermilion)' }}
-          className="rounded-[6px] bg-graphite border border-hair-strong p-6 flex flex-col justify-between gap-6 shadow-md"
-        >
+        {/* Tier 2: Desk Pro (Highlighted with Rotating Conic Border Beam) */}
+        <div className="flashy-beam-wrap flex">
+          <div className="flashy-beam-inner w-full p-6 flex flex-col justify-between gap-6">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-editorial text-3xl text-snow">Desk Pro</h2>
@@ -291,23 +290,24 @@ export const PricingDeskPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCheckoutTarget({ tier: 'pro', withTrial: true })}
-                className="w-full py-2.5 rounded-[5px] bg-vermilion text-white text-[13px] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                className="btn-flashy w-full py-2.5 rounded-[6px] text-[13px] font-semibold cursor-pointer"
               >
                 Start $1 7-Day Trial →
               </button>
               <button
                 type="button"
                 onClick={() => setCheckoutTarget({ tier: 'pro', withTrial: false })}
-                className="w-full py-2 rounded-[5px] bg-card-sub border border-hair text-[12px] font-semibold text-snow hover:border-hair-strong cursor-pointer"
+                className="w-full py-2 rounded-[6px] bg-card-sub border border-hair text-[12px] font-semibold text-snow hover:border-hair-strong cursor-pointer"
               >
                 Subscribe Directly (${proBilledTotal}/{interval === 'annual' ? 'yr' : 'mo'})
               </button>
             </div>
           )}
+          </div>
         </div>
 
         {/* Tier 3: Research Team */}
-        <div className="rounded-[6px] bg-graphite border border-hair p-6 flex flex-col justify-between gap-6">
+        <div className="flashy-card rounded-[8px] p-6 flex flex-col justify-between gap-6">
           <div className="space-y-4">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-editorial text-3xl text-snow">Research Team</h2>
@@ -506,7 +506,7 @@ export const PricingDeskPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-2.5 rounded-[5px] bg-vermilion text-white text-[13.5px] font-semibold flex items-center justify-center gap-2 hover:opacity-95 cursor-pointer"
+                className="btn-flashy w-full py-2.5 rounded-[6px] text-[13.5px] font-semibold flex items-center justify-center gap-2 cursor-pointer"
               >
                 {submitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />

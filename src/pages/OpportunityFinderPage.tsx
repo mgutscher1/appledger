@@ -99,14 +99,15 @@ export const OpportunityFinderPage: React.FC = () => {
   return (
     <div className="space-y-7 pt-2">
       {/* Header & Search */}
-      <div className="rounded-[6px] bg-graphite border border-hair p-6 space-y-5">
+      <div className="flashy-banner rounded-[8px] p-6 space-y-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="space-y-1 max-w-3xl">
-            <div className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-gain">
-              AI APP OPPORTUNITY FINDER · ASO KEYWORD SCORER · IDEA VALIDATOR
+          <div className="space-y-1.5 max-w-3xl">
+            <div className="inline-flex items-center gap-2 font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-gain">
+              <span className="w-2 h-2 rounded-full bg-gain animate-ping" />
+              <span>AI APP OPPORTUNITY FINDER · ASO KEYWORD SCORER · IDEA VALIDATOR</span>
             </div>
-            <h1 className="font-editorial text-3xl sm:text-4xl text-snow">
-              What app should you build next?
+            <h1 className="font-editorial text-3xl sm:text-[44px] text-snow">
+              What app should you <span className="flashy-gradient-text italic pr-1">build next?</span>
             </h1>
             <p className="text-[13.5px] text-bone leading-relaxed">
               Combines live <code className="font-mono-num text-snow">app-store-scraper</code> (iOS) +{' '}
@@ -138,30 +139,32 @@ export const OpportunityFinderPage: React.FC = () => {
           </div>
         </div>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            runAnalysis(input);
-          }}
-          className="flex flex-wrap sm:flex-nowrap items-center gap-2 bg-obsidian border-2 border-snow focus-within:border-gain rounded-[5px] pl-4 pr-2 py-1.5"
-        >
-          <Search className="w-4 h-4 text-ash shrink-0" />
-          <input
-            type="text"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Enter any app idea, niche, or keyword (e.g. AI Travel Planner, Fasting Tracker, ADHD Planner)..."
-            className="flex-1 bg-transparent text-[14px] text-snow placeholder:text-ash focus:outline-none py-1"
-          />
-          <button
-            type="submit"
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] bg-gain text-obsidian text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+        <div className="flashy-beam-wrap">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              runAnalysis(input);
+            }}
+            className="flashy-beam-inner flex flex-wrap sm:flex-nowrap items-center gap-2 pl-4 pr-2 py-1.5"
           >
+            <Search className="w-4 h-4 text-vermilion shrink-0" />
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Enter any app idea, niche, or keyword (e.g. AI Travel Planner, Fasting Tracker, ADHD Planner)..."
+              className="flex-1 bg-transparent text-[14px] text-snow placeholder:text-ash focus:outline-none py-1"
+            />
+            <button
+              type="submit"
+              disabled={loading}
+              className="btn-flashy inline-flex items-center gap-1.5 px-4 py-2 rounded-[6px] text-[13px] font-semibold cursor-pointer disabled:opacity-60"
+            >
             {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
             <span>{loading ? 'Scoring Niche…' : 'Validate Opportunity'}</span>
           </button>
-        </form>
+          </form>
+        </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono-num text-[11px] uppercase text-ash">Quick ideas:</span>

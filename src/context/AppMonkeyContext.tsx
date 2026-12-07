@@ -74,7 +74,7 @@ const AppMonkeyContext = createContext<AppMonkeyContextValue | null>(null);
 
 const FOLLOW_STORAGE_KEY = 'appledger_followed_ids_v1';
 const USER_STORAGE_KEY = 'appledger_demo_user_v1';
-const THEME_STORAGE_KEY = 'appledger_theme_v1';
+const THEME_STORAGE_KEY = 'appledger_theme_v2';
 
 export const AppMonkeyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [apps, setApps] = useState<AppRecord[]>([]);
@@ -111,9 +111,9 @@ export const AppMonkeyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [theme, setTheme] = useState<'paper' | 'night'>(() => {
     try {
       const saved = localStorage.getItem(THEME_STORAGE_KEY);
-      return saved === 'night' ? 'night' : 'paper';
+      return saved === 'paper' ? 'paper' : 'night';
     } catch {
-      return 'paper';
+      return 'night';
     }
   });
 
