@@ -33,6 +33,13 @@ import {
   getLiveFxRates,
   getWikimediaBrandInterest,
 } from '../server/marketSignalsService.ts';
+import {
+  buildLiveStripePaymentLinkUrl,
+  resolveLivePriceId,
+  STRIPE_LIVE_PORTAL_URL,
+  STRIPE_LIVE_PRICES,
+  verifyStripeWebhookSignature,
+} from '../server/stripeCatalog.ts';
 import type {
   AppRecord,
   BillingInterval,
@@ -116,7 +123,7 @@ function buildLimitsForTier(tier: PlanTier, prev?: UsageMeters): UsageMeters {
   };
 }
 
-function defaultAccount(stripeConfigured: boolean): SubscriptionAccount {
+function defaultAccount(): SubscriptionAccount {
   return {
     email: 'reader@appledger.us',
     name: 'Desk Reader',
@@ -125,13 +132,17 @@ function defaultAccount(stripeConfigured: boolean): SubscriptionAccount {
     status: 'free',
     trialEndsAt: null,
     currentPeriodEnd: null,
-    cardBrand: 'Visa',
-    cardLast4: '4242',
+    cardBrand: 'Stripe',
+    cardLast4: 'LIVE',
     mcpApiKey: generateMcpKey(),
     seats: 1,
     usage: buildLimitsForTier('free'),
     invoices: [],
-    stripeConfigured,
+    stripeConfigured: true,
+    stripeLiveMode: true,
+    stripePortalUrl: STRIPE_LIVE_PORTAL_URL,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
   };
 }
 
@@ -145,18 +156,19 @@ function getSessionId(request: Request): { sid: string; isNew: boolean } {
 }
 
 async function loadAccount(env: Env, sid: string): Promise<SubscriptionAccount> {
-  const stripeConfigured = Boolean(env.STRIPE_SECRET_KEY);
   try {
     const raw = await env.APPLEDGER_KV.get(`sub:${sid}`);
     if (raw) {
       const parsed = JSON.parse(raw) as SubscriptionAccount;
-      parsed.stripeConfigured = stripeConfigured;
+      parsed.stripeConfigured = true;
+      parsed.stripeLiveMode = true;
+      parsed.stripePortalUrl = STRIPE_LIVE_PORTAL_URL;
       return parsed;
     }
   } catch {
     // fallback to default
   }
-  const fresh = defaultAccount(stripeConfigured);
+  const fresh = defaultAccount();
   await env.APPLEDGER_KV.put(`sub:${sid}`, JSON.stringify(fresh), {
     expirationTtl: 60 * 60 * 24 * 90,
   });
@@ -1117,11 +1129,17 @@ export default {
         );
       }
 
-      // 8. Billing & Subscriptions (/api/v1/billing/*)
+      // 8. Live Stripe Billing, Customer Portal & Signed Webhooks (/api/v1/billing/*)
       if (pathname === '/api/v1/billing/status' && request.method === 'GET') {
         const account = await loadAccount(env, sid);
         return jsonResponse(
-          { account, catalog: PLAN_CATALOG, promoCodes: PROMO_CODES },
+          {
+            account,
+            catalog: PLAN_CATALOG,
+            promoCodes: PROMO_CODES,
+            stripeLiveMode: true,
+            portalUrl: STRIPE_LIVE_PORTAL_URL,
+          },
           200,
           cookieToSet
         );
@@ -1134,43 +1152,42 @@ export default {
           withTrial?: boolean;
           email?: string;
           name?: string;
-          cardLast4?: string;
           promoCode?: string;
         };
         const account = await loadAccount(env, sid);
         const tier: 'pro' | 'team' = body.tier === 'team' ? 'team' : 'pro';
         const interval: BillingInterval = body.interval === 'annual' ? 'annual' : 'monthly';
-        const withTrial = Boolean(body.withTrial);
-        const plan = PLAN_CATALOG[tier];
-        const rawBaseAmount = interval === 'annual' ? plan.annualTotalUsd : plan.monthlyUsd;
+        const isProTrial = tier === 'pro' && Boolean(body.withTrial);
         const normalizedPromo = (body.promoCode || '').trim().toUpperCase();
-        const promo = PROMO_CODES[normalizedPromo];
-        const discountFactor = promo ? (100 - promo.pctOff) / 100 : 1;
-        const finalAmount = withTrial
-          ? 1
-          : Math.max(1, Math.round(rawBaseAmount * discountFactor));
+        const recurringPriceId = resolveLivePriceId(tier, interval);
 
+        // If STRIPE_SECRET_KEY is bound, create a custom Checkout Session using live Price IDs
         if (env.STRIPE_SECRET_KEY) {
           const params = new URLSearchParams();
           params.set('mode', 'subscription');
-          params.set('success_url', `${url.origin}/billing?checkout=success`);
+          params.set('allow_promotion_codes', 'true');
+          params.set(
+            'success_url',
+            `${url.origin}/billing?checkout=success&tier=${tier}&interval=${interval}&trial=${isProTrial ? '1' : '0'}&session_id={CHECKOUT_SESSION_ID}`
+          );
           params.set('cancel_url', `${url.origin}/upgrade?checkout=canceled`);
-          if (body.email) params.set('customer_email', body.email);
-          params.set('line_items[0][quantity]', '1');
-          params.set('line_items[0][price_data][currency]', 'usd');
-          params.set(
-            'line_items[0][price_data][unit_amount]',
-            String(Math.round(rawBaseAmount * discountFactor * 100))
-          );
-          params.set(
-            'line_items[0][price_data][recurring][interval]',
-            interval === 'annual' ? 'year' : 'month'
-          );
-          params.set(
-            'line_items[0][price_data][product_data][name]',
-            `AppLedger ${plan.name} (${interval})`
-          );
-          if (withTrial) params.set('subscription_data[trial_period_days]', '7');
+          params.set('client_reference_id', sid);
+          if (body.email && !body.email.endsWith('@appledger.us')) {
+            params.set('customer_email', body.email.trim());
+          }
+          if (isProTrial) {
+            params.set('line_items[0][price]', STRIPE_LIVE_PRICES.trialActivationUsd1);
+            params.set('line_items[0][quantity]', '1');
+            params.set('line_items[1][price]', recurringPriceId);
+            params.set('line_items[1][quantity]', '1');
+            params.set('subscription_data[trial_period_days]', '7');
+          } else {
+            params.set('line_items[0][price]', recurringPriceId);
+            params.set('line_items[0][quantity]', '1');
+          }
+          params.set('metadata[tier]', tier);
+          params.set('metadata[interval]', interval);
+          params.set('metadata[trial]', isProTrial ? '1' : '0');
 
           const stripeRes = await fetch('https://api.stripe.com/v1/checkout/sessions', {
             method: 'POST',
@@ -1184,7 +1201,12 @@ export default {
             const session = (await stripeRes.json()) as { url?: string };
             if (session.url) {
               return jsonResponse(
-                { mode: 'stripe', checkoutUrl: session.url, account },
+                {
+                  mode: 'stripe',
+                  checkoutUrl: session.url,
+                  portalUrl: STRIPE_LIVE_PORTAL_URL,
+                  account,
+                },
                 200,
                 cookieToSet
               );
@@ -1192,61 +1214,345 @@ export default {
           }
         }
 
-        const now = new Date();
-        const trialEnd = new Date(now.getTime() + 7 * 86400 * 1000);
-        const periodEnd = new Date(
-          now.getTime() + (interval === 'annual' ? 365 : 30) * 86400 * 1000
-        );
-        const last4 = (body.cardLast4 || '4242').slice(-4);
-        const invNumber = `AL-${now.getFullYear()}-${String(1040 + account.invoices.length + 1)}`;
-
-        const invoice: InvoiceItem = {
-          id: crypto.randomUUID(),
-          number: invNumber,
-          date: now.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          }),
-          planName: withTrial ? `${plan.name} · 7-Day Trial` : plan.name,
-          interval,
-          amountPaidUsd: finalAmount,
-          discountCode: promo ? normalizedPromo : undefined,
-          status: withTrial ? 'trial' : 'paid',
-          cardLast4: last4,
-        };
-
-        const updated: SubscriptionAccount = {
-          ...account,
-          email: body.email?.trim() || account.email,
-          name:
-            body.name?.trim() ||
-            body.email?.split('@')[0] ||
-            (tier === 'team' ? 'Research Lead' : 'Pro Subscriber'),
+        // Default Live Stripe Payment Links created on Promptattack (acct_1URCRtR9U9IrgAUI)
+        const checkoutUrl = buildLiveStripePaymentLinkUrl({
           tier,
           interval,
-          status: withTrial ? 'trialing' : 'active',
-          trialEndsAt: withTrial
-            ? trialEnd.toLocaleDateString('en-US', {
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-              })
-            : null,
-          currentPeriodEnd: (withTrial ? trialEnd : periodEnd).toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            year: 'numeric',
-          }),
-          cardLast4: last4,
-          seats: plan.seats,
-          usage: buildLimitsForTier(tier, account.usage),
-          invoices: [invoice, ...account.invoices],
-          stripeConfigured: Boolean(env.STRIPE_SECRET_KEY),
-        };
+          withTrial: isProTrial,
+          email: body.email,
+          clientReferenceId: sid,
+          promoCode: normalizedPromo,
+        });
 
-        await saveAccount(env, sid, updated);
-        return jsonResponse({ mode: 'embedded', account: updated }, 200, cookieToSet);
+        return jsonResponse(
+          {
+            mode: 'stripe',
+            checkoutUrl,
+            portalUrl: STRIPE_LIVE_PORTAL_URL,
+            account,
+          },
+          200,
+          cookieToSet
+        );
+      }
+
+      if (pathname === '/api/v1/billing/portal' && request.method === 'POST') {
+        const account = await loadAccount(env, sid);
+        if (env.STRIPE_SECRET_KEY && account.stripeCustomerId) {
+          const params = new URLSearchParams();
+          params.set('customer', account.stripeCustomerId);
+          params.set('return_url', `${url.origin}/billing`);
+          const portalRes = await fetch('https://api.stripe.com/v1/billing_portal/sessions', {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${env.STRIPE_SECRET_KEY}`,
+              'Content-Type': 'application/x-www-form-urlencoded',
+            },
+            body: params.toString(),
+          });
+          if (portalRes.ok) {
+            const portalJson = (await portalRes.json()) as { url?: string };
+            if (portalJson.url) {
+              return jsonResponse({ portalUrl: portalJson.url }, 200, cookieToSet);
+            }
+          }
+        }
+        return jsonResponse({ portalUrl: STRIPE_LIVE_PORTAL_URL }, 200, cookieToSet);
+      }
+
+      if (pathname === '/api/v1/billing/confirm-session' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { sessionId?: string };
+        const sessionId = String(body.sessionId || '').trim();
+        const account = await loadAccount(env, sid);
+
+        if (!/^cs_(live|test)_[A-Za-z0-9]+$/.test(sessionId)) {
+          return jsonResponse({ verified: false, account }, 400, cookieToSet);
+        }
+
+        const rawVerified = await env.APPLEDGER_KV.get(`stripe:cs:${sessionId}`);
+        if (rawVerified) {
+          const verifiedAccount = JSON.parse(rawVerified) as SubscriptionAccount;
+          const merged: SubscriptionAccount = {
+            ...verifiedAccount,
+            mcpApiKey: account.mcpApiKey || verifiedAccount.mcpApiKey,
+            usage: buildLimitsForTier(verifiedAccount.tier, account.usage),
+            stripeConfigured: true,
+            stripeLiveMode: true,
+            stripePortalUrl: STRIPE_LIVE_PORTAL_URL,
+          };
+          await saveAccount(env, sid, merged);
+          if (merged.email) {
+            await env.APPLEDGER_KV.put(
+              `sub:email:${merged.email.toLowerCase()}`,
+              JSON.stringify(merged),
+              { expirationTtl: 60 * 60 * 24 * 365 }
+            );
+          }
+          return jsonResponse({ verified: true, account: merged }, 200, cookieToSet);
+        }
+
+        if (account.tier !== 'free') {
+          return jsonResponse({ verified: true, account }, 200, cookieToSet);
+        }
+
+        return jsonResponse(
+          { verified: false, pendingWebhook: true, account },
+          200,
+          cookieToSet
+        );
+      }
+
+      if (pathname === '/api/v1/billing/sync-email' && request.method === 'POST') {
+        const body = (await request.json().catch(() => ({}))) as { email?: string };
+        const email = String(body.email || '').trim().toLowerCase();
+        const current = await loadAccount(env, sid);
+        if (!email || !email.includes('@')) {
+          return jsonResponse({ matched: false, account: current }, 400, cookieToSet);
+        }
+        const rawByEmail = await env.APPLEDGER_KV.get(`sub:email:${email}`);
+        if (!rawByEmail) {
+          return jsonResponse({ matched: false, account: current }, 200, cookieToSet);
+        }
+        const synced = JSON.parse(rawByEmail) as SubscriptionAccount;
+        const merged: SubscriptionAccount = {
+          ...synced,
+          stripeConfigured: true,
+          stripeLiveMode: true,
+          stripePortalUrl: STRIPE_LIVE_PORTAL_URL,
+        };
+        await saveAccount(env, sid, merged);
+        return jsonResponse({ matched: true, account: merged }, 200, cookieToSet);
+      }
+
+      if (pathname === '/api/v1/billing/webhook' && request.method === 'POST') {
+        const rawBody = await request.text();
+        const sigHeader = request.headers.get('Stripe-Signature');
+        if (!env.STRIPE_WEBHOOK_SECRET) {
+          return jsonResponse({ error: 'Webhook secret not configured' }, 500);
+        }
+        const isValid = await verifyStripeWebhookSignature(
+          rawBody,
+          sigHeader,
+          env.STRIPE_WEBHOOK_SECRET
+        );
+        if (!isValid) {
+          return jsonResponse({ error: 'Invalid Stripe-Signature' }, 400);
+        }
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const event = JSON.parse(rawBody) as { id: string; type: string; data?: { object?: any } };
+        const obj = event.data?.object || {};
+
+        if (event.type === 'checkout.session.completed') {
+          const refSid =
+            typeof obj.client_reference_id === 'string' ? obj.client_reference_id : '';
+          const email = String(
+            obj.customer_details?.email || obj.customer_email || 'subscriber@appledger.us'
+          ).trim();
+          const name = String(
+            obj.customer_details?.name || email.split('@')[0] || 'Subscriber'
+          ).trim();
+          const customerId = typeof obj.customer === 'string' ? obj.customer : null;
+          const subscriptionId = typeof obj.subscription === 'string' ? obj.subscription : null;
+
+          const metaTier = obj.metadata?.tier;
+          const amountCents = Number(obj.amount_total ?? obj.amount_subtotal ?? 0);
+          const tier: 'pro' | 'team' =
+            metaTier === 'team' || amountCents >= 10000 ? 'team' : 'pro';
+          const interval: BillingInterval =
+            obj.metadata?.interval === 'annual' || amountCents >= 20000 ? 'annual' : 'monthly';
+          const isTrial = obj.metadata?.trial === '1' || amountCents === 100;
+
+          const baseAccount = refSid ? await loadAccount(env, refSid) : defaultAccount();
+          const plan = PLAN_CATALOG[tier];
+          const now = new Date();
+          const trialEnd = new Date(now.getTime() + 7 * 86400 * 1000);
+          const periodEnd = new Date(
+            now.getTime() + (interval === 'annual' ? 365 : 30) * 86400 * 1000
+          );
+
+          const invoice: InvoiceItem = {
+            id: String(obj.id || crypto.randomUUID()),
+            number: `STRP-${String(obj.id || '').slice(-8).toUpperCase()}`,
+            date: now.toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }),
+            planName: isTrial ? `${plan.name} · 7-Day Trial` : plan.name,
+            interval,
+            amountPaidUsd: Math.max(0, Math.round(amountCents / 100)),
+            status: isTrial ? 'trial' : 'paid',
+            cardLast4: 'Stripe',
+          };
+
+          const activated: SubscriptionAccount = {
+            ...baseAccount,
+            email,
+            name,
+            tier,
+            interval,
+            status: isTrial ? 'trialing' : 'active',
+            trialEndsAt: isTrial
+              ? trialEnd.toLocaleDateString('en-US', {
+                  month: 'short',
+                  day: 'numeric',
+                  year: 'numeric',
+                })
+              : null,
+            currentPeriodEnd: (isTrial ? trialEnd : periodEnd).toLocaleDateString('en-US', {
+              month: 'short',
+              day: 'numeric',
+              year: 'numeric',
+            }),
+            cardBrand: 'Stripe',
+            cardLast4: 'Live',
+            seats: plan.seats,
+            usage: buildLimitsForTier(tier, baseAccount.usage),
+            invoices: [invoice, ...baseAccount.invoices.filter((i) => i.id !== invoice.id)],
+            stripeConfigured: true,
+            stripeLiveMode: true,
+            stripePortalUrl: STRIPE_LIVE_PORTAL_URL,
+            stripeCustomerId: customerId,
+            stripeSubscriptionId: subscriptionId,
+          };
+
+          const ttlYear = { expirationTtl: 60 * 60 * 24 * 365 };
+          if (refSid) await saveAccount(env, refSid, activated);
+          if (obj.id) {
+            await env.APPLEDGER_KV.put(`stripe:cs:${obj.id}`, JSON.stringify(activated), ttlYear);
+          }
+          if (email) {
+            await env.APPLEDGER_KV.put(
+              `sub:email:${email.toLowerCase()}`,
+              JSON.stringify(activated),
+              ttlYear
+            );
+          }
+          if (customerId) {
+            await env.APPLEDGER_KV.put(
+              `sub:cus:${customerId}`,
+              JSON.stringify({ sid: refSid, email: email.toLowerCase(), account: activated }),
+              ttlYear
+            );
+          }
+        } else if (
+          event.type === 'customer.subscription.updated' ||
+          event.type === 'customer.subscription.deleted'
+        ) {
+          const customerId = typeof obj.customer === 'string' ? obj.customer : '';
+          if (customerId) {
+            const rawCus = await env.APPLEDGER_KV.get(`sub:cus:${customerId}`);
+            if (rawCus) {
+              const cusEntry = JSON.parse(rawCus) as {
+                sid?: string;
+                email?: string;
+                account: SubscriptionAccount;
+              };
+              const acct = cusEntry.account;
+              const priceId = String(obj.items?.data?.[0]?.price?.id || '');
+              const isDeleted =
+                event.type === 'customer.subscription.deleted' || obj.status === 'canceled';
+
+              if (isDeleted) {
+                acct.tier = 'free';
+                acct.status = 'free';
+                acct.trialEndsAt = null;
+                acct.currentPeriodEnd = null;
+                acct.seats = 1;
+                acct.usage = buildLimitsForTier('free', acct.usage);
+              } else {
+                const nextTier: 'pro' | 'team' =
+                  priceId === STRIPE_LIVE_PRICES.teamMonthly ||
+                  priceId === STRIPE_LIVE_PRICES.teamAnnual ||
+                  obj.metadata?.tier === 'team'
+                    ? 'team'
+                    : 'pro';
+                const nextInterval: BillingInterval =
+                  priceId === STRIPE_LIVE_PRICES.proAnnual ||
+                  priceId === STRIPE_LIVE_PRICES.teamAnnual ||
+                  obj.items?.data?.[0]?.price?.recurring?.interval === 'year'
+                    ? 'annual'
+                    : 'monthly';
+
+                acct.tier = nextTier;
+                acct.interval = nextInterval;
+                acct.seats = PLAN_CATALOG[nextTier].seats;
+                acct.usage = buildLimitsForTier(nextTier, acct.usage);
+                acct.status = obj.cancel_at_period_end
+                  ? 'canceling'
+                  : obj.status === 'trialing'
+                  ? 'trialing'
+                  : 'active';
+                if (typeof obj.current_period_end === 'number') {
+                  acct.currentPeriodEnd = new Date(obj.current_period_end * 1000).toLocaleDateString(
+                    'en-US',
+                    { month: 'short', day: 'numeric', year: 'numeric' }
+                  );
+                }
+              }
+
+              const ttlYear = { expirationTtl: 60 * 60 * 24 * 365 };
+              await env.APPLEDGER_KV.put(
+                `sub:cus:${customerId}`,
+                JSON.stringify({ ...cusEntry, account: acct }),
+                ttlYear
+              );
+              if (cusEntry.sid) await saveAccount(env, cusEntry.sid, acct);
+              if (cusEntry.email) {
+                await env.APPLEDGER_KV.put(
+                  `sub:email:${cusEntry.email}`,
+                  JSON.stringify(acct),
+                  ttlYear
+                );
+              }
+            }
+          }
+        } else if (event.type === 'invoice.paid') {
+          const customerId = typeof obj.customer === 'string' ? obj.customer : '';
+          if (customerId) {
+            const rawCus = await env.APPLEDGER_KV.get(`sub:cus:${customerId}`);
+            if (rawCus) {
+              const cusEntry = JSON.parse(rawCus) as {
+                sid?: string;
+                email?: string;
+                account: SubscriptionAccount;
+              };
+              const acct = cusEntry.account;
+              const invItem: InvoiceItem = {
+                id: String(obj.id || crypto.randomUUID()),
+                number: String(obj.number || `INV-${String(obj.id || '').slice(-6).toUpperCase()}`),
+                date: new Date(
+                  (typeof obj.created === 'number' ? obj.created * 1000 : Date.now())
+                ).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }),
+                planName: PLAN_CATALOG[acct.tier].name,
+                interval: acct.interval,
+                amountPaidUsd: Math.round(Number(obj.amount_paid || 0) / 100),
+                status: 'paid',
+                cardLast4: 'Stripe',
+                hostedInvoiceUrl:
+                  typeof obj.hosted_invoice_url === 'string' ? obj.hosted_invoice_url : undefined,
+              };
+              acct.invoices = [invItem, ...acct.invoices.filter((i) => i.id !== invItem.id)];
+              const ttlYear = { expirationTtl: 60 * 60 * 24 * 365 };
+              await env.APPLEDGER_KV.put(
+                `sub:cus:${customerId}`,
+                JSON.stringify({ ...cusEntry, account: acct }),
+                ttlYear
+              );
+              if (cusEntry.sid) await saveAccount(env, cusEntry.sid, acct);
+              if (cusEntry.email) {
+                await env.APPLEDGER_KV.put(
+                  `sub:email:${cusEntry.email}`,
+                  JSON.stringify(acct),
+                  ttlYear
+                );
+              }
+            }
+          }
+        }
+
+        return jsonResponse({ received: true, type: event.type });
       }
 
       if (pathname === '/api/v1/billing/change-plan' && request.method === 'POST') {

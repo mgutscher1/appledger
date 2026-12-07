@@ -2,9 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import {
+  buildLiveStripePaymentLinkUrl,
+  resolveLivePriceId,
+  STRIPE_LIVE_PORTAL_URL,
+  STRIPE_LIVE_PRICES,
+} from './stripeCatalog.ts';
 import type {
   BillingInterval,
-  InvoiceItem,
   PlanTier,
   SubscriptionAccount,
   UsageMeters,
@@ -89,13 +94,17 @@ function defaultAccount(): SubscriptionAccount {
     status: 'free',
     trialEndsAt: null,
     currentPeriodEnd: null,
-    cardBrand: 'Visa',
-    cardLast4: '4242',
+    cardBrand: 'Stripe',
+    cardLast4: 'LIVE',
     mcpApiKey: generateMcpKey(),
     seats: 1,
     usage: buildLimitsForTier('free'),
     invoices: [],
-    stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
+    stripeConfigured: true,
+    stripeLiveMode: true,
+    stripePortalUrl: STRIPE_LIVE_PORTAL_URL,
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
   };
 }
 
@@ -107,7 +116,9 @@ try {
     accountState = {
       ...defaultAccount(),
       ...loaded,
-      stripeConfigured: Boolean(process.env.STRIPE_SECRET_KEY),
+      stripeConfigured: true,
+      stripeLiveMode: true,
+      stripePortalUrl: STRIPE_LIVE_PORTAL_URL,
     };
   }
 } catch {
@@ -124,7 +135,9 @@ function persistAccount() {
 }
 
 export function getSubscriptionAccount(): SubscriptionAccount {
-  accountState.stripeConfigured = Boolean(process.env.STRIPE_SECRET_KEY);
+  accountState.stripeConfigured = true;
+  accountState.stripeLiveMode = true;
+  accountState.stripePortalUrl = STRIPE_LIVE_PORTAL_URL;
   return accountState;
 }
 
@@ -155,53 +168,55 @@ export interface CheckoutInput {
   withTrial?: boolean;
   email?: string;
   name?: string;
-  cardLast4?: string;
   promoCode?: string;
   originUrl?: string;
+  clientReferenceId?: string;
 }
 
 /**
- * If STRIPE_SECRET_KEY is present, creates a live Stripe Checkout Session via REST API.
- * Otherwise activates the subscription in AppLedger's persisted local billing ledger.
+ * Always routes checkout through Live Stripe Hosted Checkout:
+ * - Uses dynamic Checkout Sessions API when STRIPE_SECRET_KEY is set, or
+ * - Uses AppLedger's live Stripe Payment Links (buy.stripe.com) created on Promptattack.
  */
 export async function processSubscriptionCheckout(
   input: CheckoutInput
-): Promise<{ mode: 'stripe' | 'embedded'; checkoutUrl?: string; account: SubscriptionAccount }> {
+): Promise<{
+  mode: 'stripe';
+  checkoutUrl: string;
+  portalUrl: string;
+  account: SubscriptionAccount;
+}> {
   const stripeKey = process.env.STRIPE_SECRET_KEY;
-  const plan = PLAN_CATALOG[input.tier];
-  const rawBaseAmount =
-    input.interval === 'annual' ? plan.annualTotalUsd : plan.monthlyUsd;
-
-  const normalizedPromo = (input.promoCode || '').trim().toUpperCase();
-  const promo = PROMO_CODES[normalizedPromo];
-  const discountFactor = promo ? (100 - promo.pctOff) / 100 : 1;
-  const finalAmount = input.withTrial
-    ? 1
-    : Math.max(1, Math.round(rawBaseAmount * discountFactor));
+  const isProTrial = input.tier === 'pro' && Boolean(input.withTrial);
+  const recurringPriceId = resolveLivePriceId(input.tier, input.interval);
 
   if (stripeKey && input.originUrl) {
     const params = new URLSearchParams();
     params.set('mode', 'subscription');
-    params.set('success_url', `${input.originUrl}/billing?checkout=success`);
+    params.set('allow_promotion_codes', 'true');
+    params.set(
+      'success_url',
+      `${input.originUrl}/billing?checkout=success&tier=${input.tier}&interval=${input.interval}&trial=${isProTrial ? '1' : '0'}&session_id={CHECKOUT_SESSION_ID}`
+    );
     params.set('cancel_url', `${input.originUrl}/upgrade?checkout=canceled`);
-    if (input.email) params.set('customer_email', input.email);
-    params.set('line_items[0][quantity]', '1');
-    params.set('line_items[0][price_data][currency]', 'usd');
-    params.set(
-      'line_items[0][price_data][unit_amount]',
-      String(Math.round(rawBaseAmount * discountFactor * 100))
-    );
-    params.set(
-      'line_items[0][price_data][recurring][interval]',
-      input.interval === 'annual' ? 'year' : 'month'
-    );
-    params.set(
-      'line_items[0][price_data][product_data][name]',
-      `AppLedger ${plan.name} (${input.interval})`
-    );
-    if (input.withTrial) {
-      params.set('subscription_data[trial_period_days]', '7');
+    if (input.clientReferenceId) params.set('client_reference_id', input.clientReferenceId);
+    if (input.email && !input.email.endsWith('@appledger.us')) {
+      params.set('customer_email', input.email);
     }
+
+    if (isProTrial) {
+      params.set('line_items[0][price]', STRIPE_LIVE_PRICES.trialActivationUsd1);
+      params.set('line_items[0][quantity]', '1');
+      params.set('line_items[1][price]', recurringPriceId);
+      params.set('line_items[1][quantity]', '1');
+      params.set('subscription_data[trial_period_days]', '7');
+    } else {
+      params.set('line_items[0][price]', recurringPriceId);
+      params.set('line_items[0][quantity]', '1');
+    }
+    params.set('metadata[tier]', input.tier);
+    params.set('metadata[interval]', input.interval);
+    params.set('metadata[trial]', isProTrial ? '1' : '0');
 
     const res = await fetch('https://api.stripe.com/v1/checkout/sessions', {
       method: 'POST',
@@ -215,69 +230,43 @@ export async function processSubscriptionCheckout(
     if (res.ok) {
       const session = (await res.json()) as { url?: string };
       if (session.url) {
-        return { mode: 'stripe', checkoutUrl: session.url, account: accountState };
+        return {
+          mode: 'stripe',
+          checkoutUrl: session.url,
+          portalUrl: STRIPE_LIVE_PORTAL_URL,
+          account: getSubscriptionAccount(),
+        };
       }
     }
   }
 
-  // Embedded Ledger Activation
-  const now = new Date();
-  const trialEnd = new Date(now.getTime() + 7 * 86400 * 1000);
-  const periodEnd = new Date(
-    now.getTime() + (input.interval === 'annual' ? 365 : 30) * 86400 * 1000
-  );
-
-  const last4 = (input.cardLast4 || '4242').slice(-4);
-  const invNumber = `AL-${now.getFullYear()}-${String(1040 + accountState.invoices.length + 1)}`;
-
-  const invoice: InvoiceItem = {
-    id: crypto.randomUUID(),
-    number: invNumber,
-    date: now.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
-    planName: input.withTrial ? `${plan.name} · 7-Day Trial` : plan.name,
-    interval: input.interval,
-    amountPaidUsd: finalAmount,
-    discountCode: promo ? normalizedPromo : undefined,
-    status: input.withTrial ? 'trial' : 'paid',
-    cardLast4: last4,
-  };
-
-  accountState = {
-    ...accountState,
-    email: input.email?.trim() || accountState.email,
-    name:
-      input.name?.trim() ||
-      input.email?.split('@')[0] ||
-      (input.tier === 'team' ? 'Research Lead' : 'Pro Subscriber'),
+  const checkoutUrl = buildLiveStripePaymentLinkUrl({
     tier: input.tier,
     interval: input.interval,
-    status: input.withTrial ? 'trialing' : 'active',
-    trialEndsAt: input.withTrial
-      ? trialEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-      : null,
-    currentPeriodEnd: (input.withTrial ? trialEnd : periodEnd).toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-    }),
-    cardLast4: last4,
-    seats: plan.seats,
-    usage: buildLimitsForTier(input.tier, accountState.usage),
-    invoices: [invoice, ...accountState.invoices],
-    stripeConfigured: Boolean(stripeKey),
-  };
+    withTrial: isProTrial,
+    email: input.email,
+    clientReferenceId: input.clientReferenceId,
+    promoCode: input.promoCode,
+  });
 
-  persistAccount();
-  return { mode: 'embedded', account: accountState };
+  return {
+    mode: 'stripe',
+    checkoutUrl,
+    portalUrl: STRIPE_LIVE_PORTAL_URL,
+    account: getSubscriptionAccount(),
+  };
 }
 
 export function updateSubscriptionPlan(
   tier: PlanTier,
-  interval: BillingInterval
+  interval: BillingInterval,
+  opts?: {
+    email?: string;
+    name?: string;
+    withTrial?: boolean;
+    stripeCustomerId?: string | null;
+    stripeSubscriptionId?: string | null;
+  }
 ): SubscriptionAccount {
   if (tier === 'free') {
     accountState = {
@@ -295,23 +284,31 @@ export function updateSubscriptionPlan(
 
   const plan = PLAN_CATALOG[tier];
   const now = new Date();
+  const trialEnd = new Date(now.getTime() + 7 * 86400 * 1000);
   const periodEnd = new Date(
     now.getTime() + (interval === 'annual' ? 365 : 30) * 86400 * 1000
   );
+  const isTrial = Boolean(opts?.withTrial);
 
   accountState = {
     ...accountState,
+    email: opts?.email || accountState.email,
+    name: opts?.name || accountState.name,
     tier,
     interval,
-    status: 'active',
-    trialEndsAt: null,
-    currentPeriodEnd: periodEnd.toLocaleDateString('en-US', {
+    status: isTrial ? 'trialing' : 'active',
+    trialEndsAt: isTrial
+      ? trialEnd.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+      : null,
+    currentPeriodEnd: (isTrial ? trialEnd : periodEnd).toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
     }),
     seats: plan.seats,
     usage: buildLimitsForTier(tier, accountState.usage),
+    stripeCustomerId: opts?.stripeCustomerId ?? accountState.stripeCustomerId,
+    stripeSubscriptionId: opts?.stripeSubscriptionId ?? accountState.stripeSubscriptionId,
   };
   persistAccount();
   return accountState;

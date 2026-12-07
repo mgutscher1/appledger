@@ -4,6 +4,7 @@ import {
   Check,
   Copy,
   CreditCard,
+  ExternalLink,
   Eye,
   EyeOff,
   FileText,
@@ -16,7 +17,6 @@ import {
   Sparkles,
   Tag,
   X,
-  Zap,
 } from 'lucide-react';
 import { useAppMonkey } from '../context/AppMonkeyContext';
 import type { BillingInterval, InvoiceItem } from '../types/appmonkey';
@@ -53,12 +53,11 @@ export const PricingDeskPage: React.FC = () => {
     return null;
   });
 
-  // Checkout Modal State
-  const [email, setEmail] = useState(subscription?.email || 'founder@indie.studio');
-  const [name, setName] = useState(subscription?.name || 'Alex Rivera');
-  const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
-  const [expiry, setExpiry] = useState('08 / 29');
-  const [cvc, setCvc] = useState('842');
+  // Live Stripe Checkout Launch Modal State
+  const [email, setEmail] = useState(() => {
+    const cur = subscription?.email || '';
+    return cur && !cur.endsWith('@appledger.us') ? cur : '';
+  });
   const [promoInput, setPromoInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -101,19 +100,15 @@ export const PricingDeskPage: React.FC = () => {
         tier: checkoutTarget.tier,
         withTrial: checkoutTarget.withTrial,
       });
-      const digits = cardNumber.replace(/\D/g, '');
-      const last4 = digits.slice(-4) || '4242';
       const res = await checkoutSubscription({
         tier: checkoutTarget.tier,
         interval,
         withTrial: checkoutTarget.withTrial,
-        email,
-        name,
-        cardLast4: last4,
-        promoCode: appliedPromo || undefined,
+        email: email.trim() || undefined,
+        promoCode: appliedPromo || promoInput.trim().toUpperCase() || undefined,
       });
 
-      if (res.mode === 'stripe' && res.checkoutUrl) {
+      if (res.checkoutUrl) {
         window.location.href = res.checkoutUrl;
         return;
       }
@@ -415,12 +410,11 @@ export const PricingDeskPage: React.FC = () => {
                 <img src="/logo.svg" alt="AppLedger" className="w-6 h-6 rounded-[4px]" />
                 <div>
                   <div className="font-editorial text-xl text-snow leading-none">
-                    AppLedger Checkout
+                    Stripe Live Checkout
                   </div>
-                  <div className="font-mono-num text-[10px] uppercase tracking-wider text-ash mt-0.5">
-                    {subscription?.stripeConfigured
-                      ? 'Stripe Live Checkout Connected'
-                      : 'Encrypted Embedded Subscription Desk'}
+                  <div className="font-mono-num text-[10px] uppercase tracking-wider text-gain mt-0.5 flex items-center gap-1.5">
+                    <span className="inline-block w-1.5 h-1.5 rounded-full bg-gain" />
+                    <span>Hosted on buy.stripe.com · Live Mode</span>
                   </div>
                 </div>
               </div>
@@ -438,7 +432,7 @@ export const PricingDeskPage: React.FC = () => {
               <div className="rounded-[5px] bg-card-sub/65 border border-hair p-4 space-y-2 text-[13px]">
                 <div className="flex items-center justify-between font-semibold text-snow">
                   <span>
-                    {checkoutTarget.tier === 'pro' ? 'Desk Pro' : 'Research Team'} (
+                    {checkoutTarget.tier === 'pro' ? 'AppLedger Desk Pro' : 'AppLedger Research Team'} (
                     {interval === 'annual' ? 'Annual' : 'Monthly'})
                   </span>
                   <span className="font-mono-num">
@@ -447,11 +441,11 @@ export const PricingDeskPage: React.FC = () => {
                 </div>
                 {checkoutTarget.withTrial ? (
                   <div className="text-[12px] text-bone">
-                    7-day full-access trial for <strong>$1.00</strong> today, then{' '}
+                    7-day full-access trial for <strong>$1.00</strong> today on Stripe, then{' '}
                     <strong className="font-mono-num">
                       ${computeRecurring()}/{interval === 'annual' ? 'yr' : 'mo'}
                     </strong>{' '}
-                    unless canceled in 1 click.
+                    unless canceled in 1 click via the Stripe Customer Portal.
                   </div>
                 ) : (
                   <div className="text-[12px] text-bone">
@@ -459,7 +453,7 @@ export const PricingDeskPage: React.FC = () => {
                     <strong className="font-mono-num">
                       ${computeRecurring()}/{interval === 'annual' ? 'yr' : 'mo'}
                     </strong>
-                    . Instant receipt &amp; MCP key activation.
+                    . Instant webhook provisioning, receipt &amp; MCP API key activation.
                   </div>
                 )}
 
@@ -467,83 +461,23 @@ export const PricingDeskPage: React.FC = () => {
                   <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-gain/15 text-gain font-mono-num text-[11px] font-semibold">
                     <Sparkles className="w-3 h-3" />
                     <span>
-                      {appliedPromo}: {activePromo.label} applied
+                      {appliedPromo}: {activePromo.label} will pre-fill on Stripe Checkout
                     </span>
                   </div>
                 )}
               </div>
 
-              {/* Express 1-Click Pay */}
-              <button
-                type="button"
-                onClick={() => submitCheckout()}
-                disabled={submitting}
-                className="w-full py-2.5 rounded-[5px] bg-snow text-obsidian text-[13px] font-semibold flex items-center justify-center gap-2 hover:opacity-90 cursor-pointer"
-              >
-                <Zap className="w-3.5 h-3.5 text-vermilion fill-current" />
-                <span>Express 1-Click Activation (Demo Card •••• 4242)</span>
-              </button>
-
-              <div className="flex items-center gap-3 font-mono-num text-[10px] uppercase text-ash">
-                <div className="h-px flex-1 bg-hair" />
-                <span>Or enter billing details</span>
-                <div className="h-px flex-1 bg-hair" />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-mono-num text-[10.5px] uppercase text-ash mb-1">
-                    Account Email
-                  </label>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full rounded-[4px] bg-obsidian border border-hair px-3 py-2 text-[13px] text-snow"
-                  />
-                </div>
-                <div>
-                  <label className="block font-mono-num text-[10.5px] uppercase text-ash mb-1">
-                    Subscriber Name
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    className="w-full rounded-[4px] bg-obsidian border border-hair px-3 py-2 text-[13px] text-snow"
-                  />
-                </div>
-              </div>
-
               <div>
                 <label className="block font-mono-num text-[10.5px] uppercase text-ash mb-1">
-                  Card Details
+                  Billing Email (Optional — pre-fills on Stripe)
                 </label>
-                <div className="grid grid-cols-12 gap-2">
-                  <input
-                    type="text"
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    aria-label="Card number"
-                    className="col-span-7 rounded-[4px] bg-obsidian border border-hair px-3 py-2 font-mono-num text-[12.5px] text-snow"
-                  />
-                  <input
-                    type="text"
-                    value={expiry}
-                    onChange={(e) => setExpiry(e.target.value)}
-                    aria-label="Expiration"
-                    className="col-span-3 rounded-[4px] bg-obsidian border border-hair px-2.5 py-2 font-mono-num text-[12.5px] text-snow"
-                  />
-                  <input
-                    type="text"
-                    value={cvc}
-                    onChange={(e) => setCvc(e.target.value)}
-                    aria-label="CVC"
-                    className="col-span-2 rounded-[4px] bg-obsidian border border-hair px-2.5 py-2 font-mono-num text-[12.5px] text-snow"
-                  />
-                </div>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  className="w-full rounded-[4px] bg-obsidian border border-hair px-3 py-2 text-[13px] text-snow placeholder:text-ash"
+                />
               </div>
 
               {/* Promo Code Box */}
@@ -552,7 +486,7 @@ export const PricingDeskPage: React.FC = () => {
                   type="text"
                   value={promoInput}
                   onChange={(e) => setPromoInput(e.target.value)}
-                  placeholder="Promo code (e.g. FOUNDER50, LAUNCH20)"
+                  placeholder="Promo code (FOUNDER50 or LAUNCH20)"
                   className="flex-1 rounded-[4px] bg-obsidian border border-hair px-3 py-1.5 font-mono-num text-[12px] text-snow placeholder:text-ash"
                 />
                 <button
@@ -562,6 +496,11 @@ export const PricingDeskPage: React.FC = () => {
                 >
                   Apply
                 </button>
+              </div>
+
+              <div className="rounded-[4px] bg-obsidian/70 border border-hair px-3.5 py-2.5 flex items-center justify-between text-[11.5px] text-ash font-mono-num">
+                <span>Apple Pay · Google Pay · Link · Cards</span>
+                <span className="text-bone">PCI-DSS Hosted by Stripe</span>
               </div>
 
               <button
@@ -575,8 +514,9 @@ export const PricingDeskPage: React.FC = () => {
                   <>
                     <Lock className="w-3.5 h-3.5" />
                     <span>
-                      Complete Subscription · Pay ${computeDueToday()}.00
+                      Continue to Stripe Checkout · ${computeDueToday()}.00
                     </span>
+                    <ExternalLink className="w-3.5 h-3.5" />
                   </>
                 )}
               </button>
@@ -603,22 +543,45 @@ export const BillingPortalPage: React.FC = () => {
     subscription,
     followedIds,
     refreshSubscription,
-    changeSubscriptionPlan,
-    cancelSubscription,
-    resumeSubscription,
+    confirmStripeSession,
+    syncSubscriptionByEmail,
+    openStripeBillingPortal,
     rotateMcpKey,
   } = useAppMonkey();
   const [searchParams] = useSearchParams();
   const welcome = searchParams.get('welcome') === '1' || searchParams.get('checkout') === 'success';
+  const sessionId = searchParams.get('session_id') || '';
 
   const [showKey, setShowKey] = useState(false);
   const [copiedKey, setCopiedKey] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceItem | null>(null);
-  const [busyAction, setBusyAction] = useState(false);
+  const [syncEmailInput, setSyncEmailInput] = useState('');
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [verifyingSession, setVerifyingSession] = useState(false);
 
   useEffect(() => {
     refreshSubscription();
   }, []);
+
+  useEffect(() => {
+    if (!sessionId) return;
+    let cancelled = false;
+    setVerifyingSession(true);
+
+    const verifyLoop = async () => {
+      for (let attempt = 0; attempt < 4; attempt++) {
+        const res = await confirmStripeSession(sessionId);
+        if (cancelled || res.verified) break;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+      if (!cancelled) setVerifyingSession(false);
+    };
+    verifyLoop();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionId]);
 
   if (!subscription) {
     return (
@@ -632,10 +595,16 @@ export const BillingPortalPage: React.FC = () => {
     typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001';
   const authCli = `claude mcp add --transport http appledger ${origin}/api/mcp --header "Authorization: Bearer ${subscription.mcpApiKey}"`;
 
-  const handlePlanSwitch = async (tier: 'free' | 'pro' | 'team', interval: BillingInterval) => {
-    setBusyAction(true);
-    await changeSubscriptionPlan(tier, interval);
-    setBusyAction(false);
+  const handleEmailSync = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!syncEmailInput.trim()) return;
+    setSyncStatus('Checking Stripe webhook ledger...');
+    const res = await syncSubscriptionByEmail(syncEmailInput.trim());
+    setSyncStatus(
+      res.matched
+        ? 'Synced live Stripe subscription to this browser session.'
+        : 'No completed live Stripe subscription found for that email yet.'
+    );
   };
 
   return (
@@ -645,9 +614,18 @@ export const BillingPortalPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <ShieldCheck className="w-5 h-5 text-gain shrink-0" />
             <div className="text-[13.5px] text-snow">
-              <strong>Subscription activated!</strong> Your AppLedger{' '}
-              <strong>{subscription.tier === 'team' ? 'Research Team' : 'Desk Pro'}</strong>{' '}
-              quotas, Markdown brief exports, and personal MCP API key are now live.
+              {verifyingSession ? (
+                <span>
+                  <strong>Confirming your live Stripe payment via webhook...</strong> Your quotas
+                  will activate automatically in a moment.
+                </span>
+              ) : (
+                <span>
+                  <strong>Stripe checkout received!</strong> Your AppLedger{' '}
+                  <strong>{subscription.tier === 'team' ? 'Research Team' : 'Desk Pro'}</strong>{' '}
+                  quotas, Markdown brief exports, and personal MCP API key are ready.
+                </span>
+              )}
             </div>
           </div>
           <Link
@@ -661,19 +639,32 @@ export const BillingPortalPage: React.FC = () => {
 
       <div className="flex flex-wrap items-end justify-between gap-4 pb-5 border-b border-hair">
         <div>
-          <div className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-vermilion">
-            Account &amp; Subscription Ledger
+          <div className="font-mono-num text-[11px] font-semibold uppercase tracking-[0.14em] text-vermilion flex items-center gap-2">
+            <span>Account &amp; Subscription Ledger</span>
+            <span className="px-2 py-0.5 rounded-[3px] bg-gain/15 text-gain text-[10px]">
+              ● Stripe Live Connected
+            </span>
           </div>
           <h1 className="font-editorial text-4xl text-snow mt-0.5">
             Plan, Quotas, API Credentials &amp; Receipts
           </h1>
         </div>
-        <Link
-          to="/upgrade"
-          className="px-4 py-2 rounded-[5px] bg-card-sub border border-hair text-[12.5px] font-semibold text-snow hover:border-hair-strong"
-        >
-          Compare All Plans →
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={openStripeBillingPortal}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[5px] bg-snow text-obsidian text-[12.5px] font-semibold hover:opacity-90 cursor-pointer"
+          >
+            <span>Stripe Customer Billing Portal</span>
+            <ExternalLink className="w-3.5 h-3.5" />
+          </button>
+          <Link
+            to="/upgrade"
+            className="px-4 py-2 rounded-[5px] bg-card-sub border border-hair text-[12.5px] font-semibold text-snow hover:border-hair-strong"
+          >
+            Compare All Plans →
+          </Link>
+        </div>
       </div>
 
       {/* Active Subscription Summary Card */}
@@ -736,70 +727,62 @@ export const BillingPortalPage: React.FC = () => {
 
         {/* Plan Lifecycle Action Buttons */}
         <div className="lg:col-span-5 flex flex-wrap lg:justify-end gap-2">
-          {subscription.tier === 'free' && (
+          {subscription.tier === 'free' ? (
             <Link
               to="/upgrade?plan=pro"
               className="px-4 py-2 rounded-[5px] bg-vermilion text-white text-[13px] font-semibold hover:opacity-95"
             >
-              Start $1 Desk Pro Trial →
+              Start $1 Desk Pro Trial on Stripe →
             </Link>
-          )}
-
-          {subscription.tier === 'pro' && subscription.interval === 'monthly' && (
+          ) : (
             <button
               type="button"
-              disabled={busyAction}
-              onClick={() => handlePlanSwitch('pro', 'annual')}
-              className="px-3.5 py-2 rounded-[5px] bg-snow text-obsidian text-[12.5px] font-semibold cursor-pointer"
+              onClick={openStripeBillingPortal}
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[5px] bg-vermilion text-white text-[13px] font-semibold hover:opacity-95 cursor-pointer"
             >
-              Switch to Annual (-25%)
+              <span>Manage Plan, Card &amp; Cancel in Stripe</span>
+              <ExternalLink className="w-3.5 h-3.5" />
             </button>
-          )}
-
-          {subscription.tier === 'pro' && (
-            <button
-              type="button"
-              disabled={busyAction}
-              onClick={() => handlePlanSwitch('team', subscription.interval)}
-              className="px-3.5 py-2 rounded-[5px] bg-card-sub border border-hair text-[12.5px] font-semibold text-snow hover:border-hair-strong cursor-pointer"
-            >
-              Upgrade to Team (5 Seats)
-            </button>
-          )}
-
-          {subscription.tier !== 'free' && subscription.status !== 'canceling' && (
-            <button
-              type="button"
-              disabled={busyAction}
-              onClick={cancelSubscription}
-              className="px-3.5 py-2 rounded-[5px] bg-card-sub border border-hair text-[12.5px] font-medium text-loss hover:border-loss/40 cursor-pointer"
-            >
-              Cancel Subscription
-            </button>
-          )}
-
-          {subscription.status === 'canceling' && (
-            <>
-              <button
-                type="button"
-                disabled={busyAction}
-                onClick={resumeSubscription}
-                className="px-4 py-2 rounded-[5px] bg-gain text-white text-[12.5px] font-semibold cursor-pointer"
-              >
-                Resume Subscription
-              </button>
-              <button
-                type="button"
-                disabled={busyAction}
-                onClick={() => handlePlanSwitch('free', 'monthly')}
-                className="px-3 py-2 rounded-[5px] bg-card-sub border border-hair text-[12px] text-ash hover:text-snow cursor-pointer"
-              >
-                Downgrade Now
-              </button>
-            </>
           )}
         </div>
       </div>
+
+      {/* Sync Live Stripe Subscription by Checkout Email */}
+      <form
+        onSubmit={handleEmailSync}
+        className="rounded-[6px] bg-card-sub/60 border border-hair px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-[12.5px]"
+      >
+        <div className="text-bone">
+          <strong className="text-snow">Already subscribed via Stripe?</strong> Enter your checkout
+          email to sync your live entitlements on this browser, or open the{' '}
+          <button
+            type="button"
+            onClick={openStripeBillingPortal}
+            className="text-vermilion font-semibold hover:underline cursor-pointer"
+          >
+            Stripe Customer Portal
+          </button>
+          .
+          {syncStatus && (
+            <span className="block font-mono-num text-[11.5px] text-gain mt-1">{syncStatus}</span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="email"
+            value={syncEmailInput}
+            onChange={(e) => setSyncEmailInput(e.target.value)}
+            placeholder="checkout-email@domain.com"
+            className="rounded-[4px] bg-obsidian border border-hair px-3 py-1.5 font-mono-num text-[12px] text-snow placeholder:text-ash"
+          />
+          <button
+            type="submit"
+            className="px-3.5 py-1.5 rounded-[4px] bg-graphite border border-hair text-[12px] font-semibold text-snow hover:border-hair-strong cursor-pointer"
+          >
+            Sync Plan
+          </button>
+        </div>
+      </form>
 
       {/* 3 Live Usage Meters */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -990,14 +973,26 @@ export const BillingPortalPage: React.FC = () => {
                       </span>
                     </td>
                     <td className="py-3.5 px-6 text-right">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedInvoice(inv)}
-                        className="inline-flex items-center gap-1 font-mono-num text-[12px] font-semibold text-vermilion hover:underline cursor-pointer"
-                      >
-                        <FileText className="w-3.5 h-3.5" />
-                        <span>Receipt</span>
-                      </button>
+                      {inv.hostedInvoiceUrl ? (
+                        <a
+                          href={inv.hostedInvoiceUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono-num text-[12px] font-semibold text-vermilion hover:underline"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>Stripe PDF</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setSelectedInvoice(inv)}
+                          className="inline-flex items-center gap-1 font-mono-num text-[12px] font-semibold text-vermilion hover:underline cursor-pointer"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          <span>Receipt</span>
+                        </button>
+                      )}
                     </td>
                   </tr>
                 ))}

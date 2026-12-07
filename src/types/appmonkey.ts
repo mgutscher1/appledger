@@ -182,6 +182,7 @@ export interface InvoiceItem {
   discountCode?: string;
   status: 'paid' | 'trial';
   cardLast4: string;
+  hostedInvoiceUrl?: string;
 }
 
 export interface UsageMeters {
@@ -208,5 +209,9 @@ export interface SubscriptionAccount {
   usage: UsageMeters;
   invoices: InvoiceItem[];
   stripeConfigured: boolean;
+  stripeLiveMode?: boolean;
+  stripePortalUrl?: string;
+  stripeCustomerId?: string | null;
+  stripeSubscriptionId?: string | null;
 }
 

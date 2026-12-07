@@ -12,6 +12,7 @@ interface Env {
     put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
   };
   STRIPE_SECRET_KEY?: string;
+  STRIPE_WEBHOOK_SECRET?: string;
   INNGEST_EVENT_KEY?: string;
   INNGEST_SIGNING_KEY?: string;
 }

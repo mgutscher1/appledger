@@ -44,7 +44,19 @@ interface AppMonkeyContextValue {
   refreshSubscription: () => Promise<void>;
   checkoutSubscription: (
     payload: CheckoutPayload
-  ) => Promise<{ mode: 'stripe' | 'embedded'; checkoutUrl?: string; account: SubscriptionAccount }>;
+  ) => Promise<{
+    mode: 'stripe' | 'embedded';
+    checkoutUrl?: string;
+    portalUrl?: string;
+    account: SubscriptionAccount;
+  }>;
+  confirmStripeSession: (
+    sessionId: string
+  ) => Promise<{ verified: boolean; pendingWebhook?: boolean; account?: SubscriptionAccount }>;
+  syncSubscriptionByEmail: (
+    email: string
+  ) => Promise<{ matched: boolean; account?: SubscriptionAccount }>;
+  openStripeBillingPortal: () => Promise<void>;
   changeSubscriptionPlan: (tier: PlanTier, interval: BillingInterval) => Promise<void>;
   cancelSubscription: () => Promise<void>;
   resumeSubscription: () => Promise<void>;
@@ -161,7 +173,7 @@ export const AppMonkeyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       body: JSON.stringify(payload),
     });
     const data = await res.json();
-    if (data.account) {
+    if (data.account && data.mode !== 'stripe') {
       setSubscription(data.account);
       signInDemo(
         data.account.email,
@@ -172,8 +184,65 @@ export const AppMonkeyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return data as {
       mode: 'stripe' | 'embedded';
       checkoutUrl?: string;
+      portalUrl?: string;
       account: SubscriptionAccount;
     };
+  };
+
+  const confirmStripeSession = async (sessionId: string) => {
+    const res = await fetch('/api/v1/billing/confirm-session', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sessionId }),
+    });
+    const data = (await res.json()) as {
+      verified: boolean;
+      pendingWebhook?: boolean;
+      account?: SubscriptionAccount;
+    };
+    if (data.verified && data.account) {
+      setSubscription(data.account);
+      signInDemo(
+        data.account.email,
+        data.account.name,
+        data.account.tier === 'team' ? 'Research Team' : 'Desk Pro'
+      );
+    }
+    return data;
+  };
+
+  const syncSubscriptionByEmail = async (email: string) => {
+    const res = await fetch('/api/v1/billing/sync-email', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    const data = (await res.json()) as { matched: boolean; account?: SubscriptionAccount };
+    if (data.matched && data.account) {
+      setSubscription(data.account);
+      signInDemo(
+        data.account.email,
+        data.account.name,
+        data.account.tier === 'team' ? 'Research Team' : 'Desk Pro'
+      );
+    }
+    return data;
+  };
+
+  const openStripeBillingPortal = async () => {
+    try {
+      const res = await fetch('/api/v1/billing/portal', { method: 'POST' });
+      const data = (await res.json()) as { portalUrl?: string };
+      if (data.portalUrl) {
+        window.location.href = data.portalUrl;
+        return;
+      }
+    } catch {
+      // fall back to account portal url
+    }
+    if (subscription?.stripePortalUrl) {
+      window.location.href = subscription.stripePortalUrl;
+    }
   };
 
   const changeSubscriptionPlan = async (tier: PlanTier, interval: BillingInterval) => {
@@ -421,6 +490,9 @@ export const AppMonkeyProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setSubscription,
       refreshSubscription,
       checkoutSubscription,
+      confirmStripeSession,
+      syncSubscriptionByEmail,
+      openStripeBillingPortal,
       changeSubscriptionPlan,
       cancelSubscription,
       resumeSubscription,

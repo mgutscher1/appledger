@@ -55,6 +55,10 @@ import {
   rotateMcpApiKey,
   updateSubscriptionPlan,
 } from './billingService.ts';
+import {
+  STRIPE_LIVE_PORTAL_URL,
+  verifyStripeWebhookSignature,
+} from './stripeCatalog.ts';
 import type { AppRecord, BillingInterval, PlanTier } from '../src/types/appmonkey.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -62,7 +66,13 @@ const app = express();
 const PORT = Number(process.env.PORT || 3001);
 
 app.use(cors());
-app.use(express.json());
+app.use(
+  express.json({
+    verify: (req, _res, buf) => {
+      (req as unknown as { rawBody?: string }).rawBody = buf.toString('utf8');
+    },
+  })
+);
 
 // Mount official Inngest Express handler (https://github.com/inngest/inngest-js)
 app.use('/api/inngest', serveInngestExpress({ client: inngest, functions: inngestFunctions }));
@@ -116,7 +126,7 @@ app.get('/api/v1/billing/status', (_req, res) => {
 });
 
 app.post('/api/v1/billing/checkout', async (req, res) => {
-  const { tier, interval, withTrial, email, name, cardLast4, promoCode } = req.body || {};
+  const { tier, interval, withTrial, email, name, promoCode } = req.body || {};
   const validTier: 'pro' | 'team' = tier === 'team' ? 'team' : 'pro';
   const validInterval: BillingInterval = interval === 'annual' ? 'annual' : 'monthly';
   const originUrl = `${req.protocol}://${req.get('host')}`;
@@ -127,12 +137,23 @@ app.post('/api/v1/billing/checkout', async (req, res) => {
     withTrial: Boolean(withTrial),
     email,
     name,
-    cardLast4,
     promoCode,
     originUrl,
   });
 
   res.json(result);
+});
+
+app.post('/api/v1/billing/portal', (_req, res) => {
+  res.json({ portalUrl: STRIPE_LIVE_PORTAL_URL });
+});
+
+app.post('/api/v1/billing/confirm-session', (_req, res) => {
+  res.json({ verified: getSubscriptionAccount().tier !== 'free', account: getSubscriptionAccount() });
+});
+
+app.post('/api/v1/billing/sync-email', (_req, res) => {
+  res.json({ matched: getSubscriptionAccount().tier !== 'free', account: getSubscriptionAccount() });
 });
 
 app.post('/api/v1/billing/change-plan', (req, res) => {
@@ -159,10 +180,29 @@ app.post('/api/v1/billing/record-export', (_req, res) => {
   res.json({ account: getSubscriptionAccount() });
 });
 
-app.post('/api/v1/billing/webhook', (req, res) => {
+app.post('/api/v1/billing/webhook', async (req, res) => {
+  const whSecret = process.env.STRIPE_WEBHOOK_SECRET;
+  if (whSecret) {
+    const rawBody = (req as unknown as { rawBody?: string }).rawBody || JSON.stringify(req.body);
+    const sig = req.header('stripe-signature') || null;
+    const valid = await verifyStripeWebhookSignature(rawBody, sig, whSecret);
+    if (!valid) {
+      res.status(400).json({ error: 'Invalid Stripe-Signature' });
+      return;
+    }
+  }
   const event = req.body;
   if (event?.type === 'checkout.session.completed') {
-    updateSubscriptionPlan('pro', 'monthly');
+    const obj = event.data?.object || {};
+    const tier: PlanTier = obj.metadata?.tier === 'team' ? 'team' : 'pro';
+    const interval: BillingInterval = obj.metadata?.interval === 'annual' ? 'annual' : 'monthly';
+    updateSubscriptionPlan(tier, interval, {
+      email: obj.customer_details?.email || obj.customer_email,
+      name: obj.customer_details?.name,
+      withTrial: obj.metadata?.trial === '1',
+      stripeCustomerId: typeof obj.customer === 'string' ? obj.customer : null,
+      stripeSubscriptionId: typeof obj.subscription === 'string' ? obj.subscription : null,
+    });
   } else if (event?.type === 'customer.subscription.deleted') {
     updateSubscriptionPlan('free', 'monthly');
   }
